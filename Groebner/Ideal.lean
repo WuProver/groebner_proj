@@ -200,7 +200,6 @@ end MonomialOrder
 
 namespace MonoidAlgebra
 
-#check MonoidAlgebra.mem_ideal_span_of_image
 variable {k A G : Type*}
 
 theorem mem_ideal_span_single_image_ [Monoid G] [Semiring k] {s : Set (k × G)}
@@ -245,8 +244,6 @@ end MonoidAlgebra
 section AddMonoidAlgebra
 
 variable {k A G : Type*}
-
-#check MvPolynomial.homogeneousComponent
 
 -- #check Set.filterIm
 

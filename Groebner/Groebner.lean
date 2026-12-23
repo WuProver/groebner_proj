@@ -39,7 +39,7 @@ Buchberger criterion is proved with the following sequence of theorems, where ea
 
 * `MonomialOrder.IsGroebnerBasis.iff_isRemainder_sPolynomial_zero` (Buchberger Criterion):
   a basis of an ideal is a Gröbner basis of it if and only if 0 is a
-  remainder of echo sPolynomial between two polynomials on the basis.
+  remainder of each sPolynomial between two polynomials on the basis.
 
 Other main theroems:
 
@@ -555,7 +555,7 @@ lemma _root_.MonomialOrder.sPolynomial_subsingleton [Subsingleton R] (p₁ p₂ 
 set_option maxHeartbeats 400000 in
 -- It reaches the default max heart beats with option `says.verify` set to `true`, without which the
 -- proof can pass with default max heart beats.
-/-- A variant Buchberger Criterion that the RHS is weaker. -/
+/-- A variant of Buchberger Criterion that the RHS is weaker. -/
 theorem iff_sPolynomial
     {G : Set (MvPolynomial σ R)} (hG : ∀ g ∈ G, IsUnit (m.leadingCoeff g)) :
     m.IsGroebnerBasis G (Ideal.span G) ↔
@@ -876,7 +876,7 @@ theorem iff_sPolynomial
       m.degree_sub_leadingTerm_lt_degree (m.degree_ne_zero_of_sub_leadingTerm_ne_zero hLTgg')]
 
 /-- Buchberger Criterion: a basis of an ideal is a Gröbner basis of it if and only if 0 is a
-remainder of echo sPolynomial between two polynomials on the basis. -/
+remainder of each sPolynomial between two polynomials on the basis. -/
 theorem iff_isRemainder_sPolynomial_zero
     {G : Set (MvPolynomial σ R)} (hG : ∀ g ∈ G, IsUnit (m.leadingCoeff g)) :
     m.IsGroebnerBasis G (Ideal.span G) ↔
@@ -927,7 +927,7 @@ lemma iff_isRemainder_sPolynomial_zero₀
 alias isGroebnerBasis_iff_isRemainder_sPolynomial_zero₀ := iff_isRemainder_sPolynomial_zero₀
 
 /-- Buchberger Criterion: a basis of an ideal is a Gröbner basis of it if and only if any
-remainder of echo sPolynomial between two polynomials on the basis is 0.
+remainder of each sPolynomial between two polynomials on the basis is 0.
 
 It is a variant of
 `MonomialOrder.IsGroebnerBasis.iff_isRemainder_sPolynomial_zero`. -/
@@ -1021,7 +1021,7 @@ alias isRemainder_zero_iff_mem_ideal' :=
   isRemainder_zero_iff_mem_ideal
 
 /-- Buchberger Criterion: a basis of an ideal is a Gröbner basis of it if and only if any
-remainder of echo sPolynomial between two polynomials on the basis is 0.
+remainder of each sPolynomial between two polynomials on the basis is 0.
 
 It is a variant of
 `MonomialOrder.IsGroebnerBasis.isRemainder_sPolynomial_zero`. -/
