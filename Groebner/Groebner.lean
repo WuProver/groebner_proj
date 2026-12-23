@@ -547,15 +547,23 @@ private lemma degree_mul_lt_iff_left_lt_of_ne_zero_of_mem_nonZeroDivisors {R}
   simpa [m.degree_mul_of_right_mem_nonZeroDivisors hp hq,
     m.degree_mul_of_right_mem_nonZeroDivisors (show p' ≠ 0 by contrapose! h; simp [h]) hq] using h
 
+@[nontriviality, simp]
+lemma _root_.MonomialOrder.sPolynomial_subsingleton [Subsingleton R] (p₁ p₂ : MvPolynomial σ R) :
+    m.sPolynomial p₁ p₂ = 0 := by
+  simp [sPolynomial, Subsingleton.eq_zero]
+
 set_option maxHeartbeats 400000 in
 -- It reaches the default max heart beats with option `says.verify` set to `true`, without which the
 -- proof can pass with default max heart beats.
-/-- Buchberger Criterion: a basis of an ideal is a Gröbner basis of it if and only if 0 is a
-remainder of echo sPolynomial between two polynomials on the basis. -/
-theorem iff_isRemainder_sPolynomial_zero
+/-- A variant Buchberger Criterion that the RHS is weaker. -/
+theorem iff_sPolynomial
     {G : Set (MvPolynomial σ R)} (hG : ∀ g ∈ G, IsUnit (m.leadingCoeff g)) :
     m.IsGroebnerBasis G (Ideal.span G) ↔
-      ∀ (g₁ g₂ : G), m.IsRemainder (m.sPolynomial g₁ g₂ : MvPolynomial σ R) G 0 := by
+      ∀ g₁ g₂ : G, ∃ f : G →₀ MvPolynomial σ R,
+        m.sPolynomial g₁.val g₂.val = Finsupp.linearCombination _ (·.val) f ∧
+        ∀ g, f g ≠ 0 → m.degree g.val + m.degree (f g) ≺[m] m.degree g₁.val ⊔ m.degree g₂.val := by
+      --   m.withBotDegree (mb.val * q b)) < d
+      -- ∀ (g₁ g₂ : G), m.IsRemainder (m.sPolynomial g₁ g₂ : MvPolynomial σ R) G 0 := by
   /- The informal proof is attached in comment blocks (`/- -/`), where math expressions are written
   in `$ $` or `$$ $$` like in LaTeX or Markdown, while we tend to use unicode symbols like Lean code
   instead of LaTeX commands are used for readability. And every block roughly corresponds with a
@@ -567,18 +575,32 @@ theorem iff_isRemainder_sPolynomial_zero
   classical
   constructor
   · /- (→) Easy to prove. -/
-    intro h _ _
+    intro h g₁ g₂
+    by_cases Subsingleton R
+    · use 0
+      simp
     rw [iff_subset_ideal_and_isRemainder_zero] at h
-    apply h.2
-    apply m.sPolynomial_mem_ideal <;> exact Set.mem_of_mem_of_subset (by simp) h.1
+    obtain h2 := h.2 (m.sPolynomial g₁.val g₂.val)
+      (by apply m.sPolynomial_mem_ideal <;> exact Set.mem_of_mem_of_subset (by simp) h.1)
+    rw [isRemainder_iff_degree (hB := by simp +contextual [(hG _ _).mem_nonZeroDivisors])] at h2
+    obtain ⟨⟨f, hf⟩, -⟩ := h2
+    by_cases h0 : m.sPolynomial g₁.val g₂.val = 0
+    · use 0
+      simp [h0]
+    use f, (by simp [hf])
+    intro g fg0
+    rw [← m.degree_mul_of_left_mem_nonZeroDivisors
+      (by simp +contextual [(hG _ _).mem_nonZeroDivisors]) fg0]
+    apply lt_of_le_of_lt (hf.2 g)
+    simpa [← WithBot.coe_sup, m.withBotDegree_eq_coe_degree_iff _ |>.mpr h0] using
+      m.degree_sPolynomial_lt_sup_degree h0
   /- (←)
   We only need to prove for all $p ∈ ⟨G⟩$ (`p ∈ Ideal.span G`),
   (with loss of generality, assuming $p ≠ 0$)
   $0$ is a remainder of $p$ on division by $G$ (`m.IsRemainder p G 0`), i.e.
   to prove that these exists finite subset $G'$ of $G$ and $f$
   s.t. $p = ∑_{g ∈ G'} f(g) * g$ and $∀ g ∈ G', degree(f(g) * g) ≤ degree(p)$. -/
-  wlog! _ : Nontrivial R
-  · simp
+  nontriviality R
   have hG₁ {g : G} := hG g g.prop
   have hG₀ {g} := (@hG₁ g).mem_nonZeroDivisors
   -- `rfl` doens't rewrite the goal?
@@ -704,17 +726,13 @@ theorem iff_isRemainder_sPolynomial_zero
     rhs
     simp only [m.sPolynomial_monomial_mul_of_mem_nonZeroDivisors hG₀ hG₀,
       ← G'.filter degFgEqA |>.sum_coe_sort]
-  /- For echo $g₁, g₂ ∈ G$, $0$ is a remainder of $sPoly(g₁, g₂)$ on division
+  /- For each $g₁, g₂ ∈ G$, $0$ is a remainder of $sPoly(g₁, g₂)$ on division
   by G, and thus we obtain its "quotients" in form of a finitely supported function $q_{g₁, g₂}$
   s.t. it satisfies the following conditions (`hq`):
     - $supp(q_{g₁, g₂}) ⊆ G$,
     - $sPoly(g₁, g₂) = ∑ g ∈ G, q_{g₁, g₂}(g) * g$,
-    - $∀ g ∈ G, degree(q_{g₁, g₂}(g) * g) ≤ degree(sPoly(g₁, g₂))$, and
-    - if $sPoly(g₁, g₂) = 0$ then $q_{g₁, g₂} = 0$. -/
-  simp [IsRemainder, -Subtype.forall, ← map_add,
-    ← m.withBotDegree_mul_of_left_mem_nonZeroDivisors hG₀,
-    m.withBotDegree_le_withBotDegree_iff] at hsPoly
-  replace hsPoly (g₁ g₂ : G'.filter degFgEqA) := hsPoly g₁ g₂
+    - for all $g ∈ G$, if $q_{g₁, g₂}(g) ≠ 0$ then
+      $degree(q_{g₁, g₂}(g)) + m.degree(g) < degree(lcm(LM(g₁), LM(g₂)))$. -/
   let q (g₁ g₂ : G'.filter degFgEqA) := (hsPoly g₁ g₂).choose
   have hq (g₁ g₂ : G'.filter degFgEqA) := (hsPoly g₁ g₂).choose_spec
   -- I'd like to get rid of `.choose` in following formalization.
@@ -812,28 +830,21 @@ theorem iff_isRemainder_sPolynomial_zero
     refine lt_of_le_of_lt m.degree_sum_le <| (Finset.sup_lt_iff h_a_gt_zero).mpr ?_
     simp? [-Finset.mem_filter, -Subtype.forall] says simp only [Finset.mem_attach, forall_const]
     intro g₂
-    /- Without loss of generality, we assume $sPoly(g₁, g₂) ≠ 0$.
-    (If it is $0$, then $q_{g₁, g₂} = 0$).
-    $$degree(
-      c(g₁, g₂) • (lcm(lm(f(g₁) * g₁), lm(f(g₂) * g₂)) / lcm(lm(g₁), lm(g₂))) * q_{g₁, g₂}(g) * g)
-    ≤ degree(lcm(lm(f(g₁) * g₁), lm(f(g₂) * g₂))) - degree(lcm(lm(g₁), lm(g₂))) +
-        degree(q_{g₁, g₂}(g) * g)$$ -/
-    obtain ⟨h_deg_gq_le_sPoly, h_q_eq_0_of_sPoly_eq_0⟩ := hq g₁ g₂ g
-    wlog! hsPoly_ne_0 : m.sPolynomial g₁.val.val g₂.val.val ≠ 0 generalizing
-    · suffices (q g₁ g₂) g = 0 by simp [this, h_a_gt_zero]
-      rw [← mul_left_mem_nonZeroDivisors_eq_zero_iff <|
-          m.mem_nonZeroDivisors_of_leadingCoeff_mem_nonZeroDivisors hG₀,
-        h_q_eq_0_of_sPoly_eq_0 hsPoly_ne_0]
+    /- Without loss of generality, we assume $q_{g₁, g₂}(g) ≠ 0$. (Otherwise the theorem is proved).
+      $$degree(
+        c(g₁, g₂) • (lcm(lm(f(g₁) * g₁), lm(f(g₂) * g₂)) / lcm(lm(g₁), lm(g₂))) * q_{g₁, g₂}(g) * g)
+        ≤ degree(lcm(lm(f(g₁) * g₁), lm(f(g₂) * g₂))) - degree(lcm(lm(g₁), lm(g₂))) +
+            degree(q_{g₁, g₂}(g) * g)$$ -/
+    by_cases hqg0 : (q g₁ g₂) g = 0
+    · simpa [hqg0]
     rw [mul_assoc]
     apply lt_of_le_of_lt degree_mul_le
     rw [AddEquiv.map_add]
     refine add_lt_of_add_lt_right ?_ (degree_monomial_le _)
-    /- $$... ≤ degree(lcm(lm(f(g₁) * g₁), lm(f(g₂) * g₂))) - degree(lcm(lm(g₁), lm(g₂))) +
-                degree(sPoly(g₁, g₂))$$ -/
-    apply lt_of_le_of_lt (add_le_add_right (mul_comm g.val (q _ _ g) ▸ h_deg_gq_le_sPoly) _)
     /- $$... < degree(lcm(lm(f(g₁) * g₁), lm(f(g₂) * g₂))) - degree(lcm(lm(g₁), lm(g₂))) +
                 degree(lcm(lm(g₁), lm(g₂)))$$ -/
-    apply lt_of_lt_of_le (add_lt_add_right (m.degree_sPolynomial_lt_sup_degree hsPoly_ne_0) _)
+    apply lt_of_lt_of_le <| add_lt_add_right
+      (lt_of_le_of_lt m.degree_mul_le (add_comm (m.degree g.val) _ ▸ hq g₁ g₂ _ hqg0)) _
     /- $$... = degree(lcm(lm(f(g₁) * g₁), lm(f(g₂) * g₂)))$$ -/
     rw [← AddEquiv.map_add, tsub_add_cancel_of_le <| sup_le_sup (by simp) (by simp)]
     /- $$... ≤ a.$$ -/
@@ -863,6 +874,35 @@ theorem iff_isRemainder_sPolynomial_zero
     simp [degree_mul_of_right_mem_nonZeroDivisors hLTgg' hG₀,
       degree_mul_of_right_mem_nonZeroDivisors this hG₀,
       m.degree_sub_leadingTerm_lt_degree (m.degree_ne_zero_of_sub_leadingTerm_ne_zero hLTgg')]
+
+/-- Buchberger Criterion: a basis of an ideal is a Gröbner basis of it if and only if 0 is a
+remainder of echo sPolynomial between two polynomials on the basis. -/
+theorem iff_isRemainder_sPolynomial_zero
+    {G : Set (MvPolynomial σ R)} (hG : ∀ g ∈ G, IsUnit (m.leadingCoeff g)) :
+    m.IsGroebnerBasis G (Ideal.span G) ↔
+      ∀ (g₁ g₂ : G), m.IsRemainder (m.sPolynomial g₁ g₂ : MvPolynomial σ R) G 0 := by
+  nontriviality R
+  constructor
+  · intro h _ _
+    rw [iff_subset_ideal_and_isRemainder_zero] at h
+    apply h.2
+    apply m.sPolynomial_mem_ideal <;> exact Set.mem_of_mem_of_subset (by simp) h.1
+  rw [iff_sPolynomial hG]
+  apply forall₂_imp
+  -- todo: this is also used in `iff_sPolynomial`, so try to abstract and reuse it later.
+  intro g₁ g₂
+  rw [isRemainder_iff_degree (hB := by simp +contextual [(hG _ _).mem_nonZeroDivisors])]
+  rintro ⟨⟨f, hf⟩, -⟩
+  by_cases h0 : m.sPolynomial g₁.val g₂.val = 0
+  · use 0
+    simp [h0]
+  use f, (by simp [hf])
+  intro g fg0
+  rw [← m.degree_mul_of_left_mem_nonZeroDivisors
+    (by simp +contextual [(hG _ _).mem_nonZeroDivisors]) fg0]
+  apply lt_of_le_of_lt (hf.2 g)
+  simpa [← WithBot.coe_sup, m.withBotDegree_eq_coe_degree_iff _ |>.mpr h0] using
+    m.degree_sPolynomial_lt_sup_degree h0
 
 @[deprecated (since := "2026-09-06")]
 alias isGroebnerBasis_iff_isRemainder_sPolynomial_zero := iff_isRemainder_sPolynomial_zero
